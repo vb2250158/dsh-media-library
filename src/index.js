@@ -1,4 +1,4 @@
-/** Local project media through the public Workspace, Connection and Web services. @module */
+/** Local project media through the public Workspace and Web services. @module */
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { MediaLibrary } from './library.js'
@@ -6,14 +6,19 @@ import { createHandler } from './http.js'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
 export const name = 'dsh-media-library'
-export const inject = ['workspaceRegistry', 'connection', 'webServer', 'tools']
+export const inject = ['workspaceRegistry', 'webServer', 'tools']
 
 /** Mount once; unloading cancels media streams and drains accepted metadata writes. */
 export function apply(ctx) {
   const lifetime = new AbortController()
   const library = new MediaLibrary({ workspaceRegistry: ctx.workspaceRegistry, stateDir: join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'state', 'media-library') })
   ctx.effect(() => () => { lifetime.abort(); return library.dispose() })
-  ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: '/media-library', handler: createHandler({ connection: ctx.connection, library, signal: lifetime.signal, logger: ctx.logger }) }))
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: '/media-library',
+    auth: 'required',
+    handler: createHandler({ library, protocol: ctx.webServer.protocol, signal: lifetime.signal, logger: ctx.logger }),
+  }))
   const output = { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] }
   ctx.effect(() => ctx.tools.register(defineTool({
     name: 'media_library_list', description: 'List designated media libraries. Pass a workspace ID to include its selected folders and categories.', parameters: { workspace_id: { type: 'string' } }, output,

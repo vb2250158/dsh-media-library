@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Use the current DSH Web Server for authenticated media requests. Writes require an owner and match both the origin protocol and authority.
+
 ## 0.1.4
 
 - Show a recursive video grid next to sessions in designated workspaces, with category filters and multiple tags per video.

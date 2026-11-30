@@ -8,6 +8,8 @@ import { join } from 'node:path'
 import { MediaLibrary } from '../src/library.js'
 import { byteRange, createHandler } from '../src/http.js'
 
+const ownerPeer = { principal: { kind: 'owner' } }
+
 test('byte ranges include open-ended and suffix ranges and refuse multipart/overflow', () => {
   assert.deepEqual(byteRange(undefined, 10), { start: 0, end: 9, partial: false })
   assert.deepEqual(byteRange('bytes=2-4', 10), { start: 2, end: 4, partial: true })
@@ -17,8 +19,8 @@ test('byte ranges include open-ended and suffix ranges and refuse multipart/over
 })
 
 test('workspace permission failures return a localized readable error code', async () => {
-  const handler = createHandler({ library: { async folders() { throw Object.assign(new Error('private path'), { code: 'EACCES' }) } }, signal: new AbortController().signal, connection: { admit: () => ({ peer: { principal: { kind: 'owner' } } }) } })
-  const server = createServer((request, response) => { void handler(request, response) })
+  const handler = createHandler({ library: { async folders() { throw Object.assign(new Error('private path'), { code: 'EACCES' }) } }, protocol: 'http:', signal: new AbortController().signal })
+  const server = createServer((request, response) => { void handler(request, response, ownerPeer) })
   try {
     server.listen(0, '127.0.0.1'); await once(server, 'listening')
     const response = await fetch(`http://127.0.0.1:${server.address().port}/media-library/folders?workspaceId=one`)
@@ -29,8 +31,8 @@ test('workspace permission failures return a localized readable error code', asy
 })
 
 test('oversized index requests return a recognizable limit error before reading the body', async () => {
-  const handler = createHandler({ library: {}, signal: new AbortController().signal, connection: { admit: () => ({ peer: { principal: { kind: 'owner' } } }) } })
-  const server = createServer((request, response) => { void handler(request, response) })
+  const handler = createHandler({ library: {}, protocol: 'http:', signal: new AbortController().signal })
+  const server = createServer((request, response) => { void handler(request, response, ownerPeer) })
   try {
     server.listen(0, '127.0.0.1'); await once(server, 'listening')
     const origin = `http://127.0.0.1:${server.address().port}`
@@ -49,12 +51,13 @@ test('real HTTP enforces owner/origin, membership, Range/HEAD and saved-tag read
   const media = join(root, 'media'); await mkdir(media); await writeFile(join(media, 'demo.mp4'), '0123456789')
   const library = new MediaLibrary({ workspaceRegistry: new Map([['test-project', { path: media, title: 'Test media' }]]), stateDir: join(root, 'state') })
   const lifetime = new AbortController()
-  const handler = createHandler({ library, signal: lifetime.signal, connection: { admit(request) {
-    if (request.headers.cookie === 'owner') return { peer: { principal: { kind: 'owner' } } }
-    if (request.headers.cookie === 'viewer') return { peer: { principal: { kind: 'viewer' } } }
-    return { rejection: 401 }
-  } } })
-  const server = createServer((request, response) => { void handler(request, response) })
+  const handler = createHandler({ library, protocol: 'http:', signal: lifetime.signal })
+  const server = createServer((request, response) => {
+    if (request.headers.cookie === 'owner') { void handler(request, response, ownerPeer); return }
+    if (request.headers.cookie === 'viewer') { void handler(request, response, { principal: { kind: 'viewer' } }); return }
+    response.writeHead(401)
+    response.end()
+  })
   try {
     server.listen(0, '127.0.0.1'); await once(server, 'listening')
     const origin = `http://127.0.0.1:${server.address().port}`
@@ -90,6 +93,7 @@ test('real HTTP enforces owner/origin, membership, Range/HEAD and saved-tag read
     const edit = { workspaceId: 'test-project', sourceId, path: 'demo.mp4', add: ['手工'], remove: ['已看'] }
     assert.equal((await request('tags/edit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(edit) })).status, 403)
     assert.equal((await request('tags/edit', { method: 'POST', headers: { Origin: 'http://example.test', 'content-type': 'application/json' }, body: JSON.stringify(edit) })).status, 403)
+    assert.equal((await request('tags/edit', { method: 'POST', headers: { Origin: origin.replace('http:', 'https:'), 'content-type': 'application/json' }, body: JSON.stringify(edit) })).status, 403)
     assert.equal((await jsonPost('tags/edit', { ...edit, add: ['已看'] })).status, 400)
     assert.equal((await jsonPost('tags/edit', { ...edit, unexpected: true })).status, 400)
     assert.deepEqual((await (await jsonPost('tags/edit', edit)).json()).data.tags, ['喜剧', '手工'])

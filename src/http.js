@@ -44,11 +44,9 @@ function keys(body, allowed) {
 }
 
 /** Build one effect-owned Web handler; neither auth failure nor missing membership reads files. */
-export function createHandler({ connection, library, signal, logger }) {
-  return async (request, response) => {
-    const admission = connection.admit(request)
-    if ('rejection' in admission) { response.writeHead(admission.rejection); response.end(); return }
-    if (admission.peer.principal.kind !== 'owner') { response.writeHead(403); response.end(); return }
+export function createHandler({ library, protocol, signal, logger }) {
+  return async (request, response, peer) => {
+    if (peer?.principal.kind !== 'owner') { response.writeHead(403); response.end(); return }
     const url = new URL(request.url, 'http://localhost')
     const action = url.pathname.slice(BASE.length)
     const write = ['projects/set', 'tags', 'tags/add', 'tags/edit', 'folders/add', 'folders/remove', 'index/replace', 'categories/create', 'categories/tags/add'].includes(action)
@@ -57,7 +55,7 @@ export function createHandler({ connection, library, signal, logger }) {
     if (write) {
       let origin
       try { origin = new URL(request.headers.origin) } catch { response.writeHead(403); response.end(); return }
-      if (origin.host !== request.headers.host || !['http:', 'https:'].includes(origin.protocol)) { response.writeHead(403); response.end(); return }
+      if (origin.host !== request.headers.host || origin.protocol !== protocol) { response.writeHead(403); response.end(); return }
     }
     let file
     try {
