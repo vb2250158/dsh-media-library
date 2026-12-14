@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+
+- Support the DSH 0.3.0-rc.2 Windows source Web host and its tools and client primitives.
+
 ## 0.1.5
 
 - Use the current DSH Web Server for authenticated media requests. Writes require an owner and match both the origin protocol and authority.
