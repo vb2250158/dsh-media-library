@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 (2026-12-23)
+
+- 插件安装清单新增 DSH 0.4.0-alpha.1，保留原版本范围。
+- The plugin manifest now accepts DSH 0.4.0-alpha.1. Previous version ranges remain in the manifest.
+
 ## 0.1.6
 
 - Support the DSH 0.3.0-rc.2 Windows source Web host and its tools and client primitives.
