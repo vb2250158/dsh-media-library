@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 (2026-12-26)
+
+- 安装清单增加对 DSH 0.4.0-alpha.2 的支持，原有版本范围保持不变。
+- The manifest adds support for DSH 0.4.0-alpha.2 and retains the previous version ranges.
+
 ## 0.1.7 (2026-12-23)
 
 - 插件安装清单新增 DSH 0.4.0-alpha.1，保留原版本范围。

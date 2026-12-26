@@ -1,7 +1,7 @@
 {
   "runtime": "Windows x64 source Web",
-  "dsh": "0.4.0-alpha.1",
-  "coreCommit": "c6539ebc8944965a06ebcc78df817f79feaea9fb",
+  "dsh": "0.4.0-alpha.2",
+  "coreCommit": "22f5e5ba5fe4990824a6d5101e75d752763d9ac0",
   "node": "24.22.3",
   "pnpm": "11.28.5",
   "scope": "Current declared maintenance Host only; fixture and actual-page evidence are recorded separately"
